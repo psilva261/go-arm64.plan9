@@ -101,6 +101,18 @@ TEXT runtime·closefd(SB),NOSPLIT,$0-12
 	MOVWU	R0, ret+8(FP)
 	RET
 
+//func dupfd(old, new int32) int32
+TEXT runtime·dupfd(SB),NOSPLIT,$0-12
+	// Kernel expects each int32 arg to be 64-bit-aligned.
+	// The return value slot is where the kernel
+	// expects to find the second argument, so copy it there.
+	MOVWU	new+4(FP), R1
+	MOVW	R1, ret+8(FP)
+	MOVD	$SYS_DUP, R0
+	SVC	$0
+	MOVWU	R0, ret+8(FP)
+	RET
+
 //func exits(msg *byte)
 TEXT runtime·exits(SB),NOSPLIT,$0-8
 	MOVD    $SYS_EXITS, R0
@@ -135,30 +147,16 @@ TEXT runtime·plan9_tsemacquire(SB),NOSPLIT,$0-20
 	MOVWU	R0, ret+16(FP)
 	RET
 
-//func nsec(*int64) int64
-TEXT runtime·nsec(SB),NOSPLIT|NOFRAME,$0-16
-	MOVD	$SYS_NSEC, R0
-	SVC	$0
-	MOVD	R0, ret+8(FP)
-	RET
-
-// func walltime() (sec int64, nsec int32)
-TEXT runtime·walltime(SB),NOSPLIT,$16-12
-	// use nsec system call to get current time in nanoseconds
-
-	MOVD	$SYS_NSEC, R0
-	SVC	$0
-
+// func timesplit(u uint64) (sec int64, nsec int32)
+TEXT runtime·timesplit(SB),NOSPLIT,$0-20
+	MOVD	u+0(FP), R0
 	MOVD	R0, R1
 	MOVD	$1000000000, R2
 	UDIV	R2, R1
-
-	MOVD	R1, R3
-	MUL	R3, R2
+	MUL	R1, R2
 	SUB	R2, R0
-
-	MOVD	R1,sec+0(FP)
-	MOVWU	R0,nsec+8(FP)
+	MOVD	R1,sec+8(FP)
+	MOVWU	R0,nsec+16(FP)
 	RET
 
 //func notify(fn unsafe.Pointer) int32
